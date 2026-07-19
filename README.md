@@ -67,4 +67,4 @@ AI: [Analyzes current README and suggests improvements]
 
 This project is licensed under the MIT License.
 
-* [Your Name](https://github.com/your-username)
+* [Henok Wehibe](https://github.com/micrometre)
