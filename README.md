@@ -21,7 +21,7 @@ An AI-powered command-line assistant that uses local LLM models to help with ter
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/ubuntu/cli-agent.git
+git clone https://github.com/micrometre/cli-agent.git
 cd cli-agent
 ```
 
@@ -63,52 +63,6 @@ ls -la
 You: /readme
 AI: [Analyzes current README and suggests improvements]
 ```
-
-## Tools
-
-### cli_tools.py
-
-Main AI shell assistant with the following capabilities:
-- Interactive chat with Llama 3.2 3B model
-- Automatic shell command execution
-- Directory analysis at startup
-- README.md analysis and updates
-
-### hello_loop.sh
-
-A benchmark script that prints "Hello, World!" 100 times with timing information.
-
-Usage: `./hello_loop.sh`
-
-### setup.sh
-
-Automated setup script for the project environment.
-
-Usage: `./setup.sh`
-
-### Makefile
-
-Provides targets for llama-server operations:
-- `make start-server` - Start LLaMA server on port 8080
-- `make list-files` - List files via API
-- `make analyze-files` - Analyze files with LLaMA
-
-## Scripts
-
-### scripts/install-llama-global.sh
-
-Script to install llama-cpp globally on the system.
-
-## Model Information
-
-- **Model**: Llama-3.2-3B-Instruct (quantized)
-- **Quantization**: Q4_K_M
-- **Context Window**: 2048 tokens
-- **Source**: Hugging Face (bartowski/Llama-3.2-3B-Instruct-GGUF)
-
-## Contributing
-
-Pull requests are welcome. Please open an issue before submitting a pull request.
 
 ## License
 
