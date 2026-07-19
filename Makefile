@@ -1,15 +1,7 @@
-.PHONY: help list-files create-readme read-files analyze-files
+.PHONY: help analyze-files start-server install
 
 help:
 	@echo "llamacpp commands via rest api"
-
-list-files:
-	@echo "Listing files in workspace directory:"
-	curl -X POST http://127.0.0.1:8080/tools -H "Content-Type: application/json" -d '{"tool":"exec_shell_command","params":{"command":"ls"}}' | jq
-
-create-readme:
-	@echo "Creating README.md file:"
-	curl -X POST http://127.0.0.1:8080/tools -H "Content-Type: application/json" -d '{"tool":"exec_shell_command","params":{"command":"touch README.md"}}' | jq
 
 analyze-files:
 	@echo "Analyzing files in current folder with llama:"
@@ -18,7 +10,11 @@ analyze-files:
 start-server:
 	@echo "Starting  LLaMA server on port 8080..."
 	@bash -c "llama-server \
-  	-hf bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M \
+  	-hf bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M --tools --all\
   	--port 8080 \
   	--ctx-size 4096 \
  	 --jinja"
+install-global:	 
+	@echo "Installing project globally with pipx..."
+	pipx install . --force
+

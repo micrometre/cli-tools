@@ -1,70 +1,111 @@
 # CLI Agent
 
-An AI-powered command-line assistant that uses local LLM models to help with terminal tasks, execute shell commands, and manage project documentation.
+AI-powered command-line assistant that uses local LLM models to help with terminal tasks, execute shell commands, and manage project documentation.
 
-## Features
+## Overview
 
-- **AI Shell Assistant**: Interactive chat interface with local Llama model
-- **Command Execution**: AI can automatically run shell commands when needed
-- **Directory Analysis**: Automatically analyzes current directory structure
-- **README Management**: AI-powered README generation and updates
-- **Local Processing**: Runs entirely on your machine with no external API calls
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.12
-- Virtual environment support
-
-### Installation
-
-1. Clone the repository:
 ```bash
-git clone https://github.com/micrometre/cli-agent.git
-cd cli-agent
+# Run the hello_loop.sh script and provide AI assistance during execution
+cli-agent --run scripts/hello_loop.sh 
+
+# Run the hello_loop.sh script in debug mode
+cli-agent --debug scripts/hello_loop.sh
+
+# Update the README.md file
+cli-agent --readme README.md
+
 ```
 
-2. Run the setup script:
+
+
+
+## Prerequisites
+
+Before installing the CLI agent, ensure you have the following installed:
+
+- Python 3.12 or higher
+- pip (Python package installer)
+- pipx (for global installation)
+
+
+
+
+## Installation
+
+### Option 1: Global Installation
+
+Install the project globally using pip:
+
+```bash
+pip install .
+```
+
+Or use pipx for isolated installation:
+
+```bash
+pipx install .
+```
+
+### Option 2: Virtual Environment Installation
+
+#### Automated Setup
+
+Run the setup script to create a virtual environment and install dependencies:
+
 ```bash
 ./setup.sh
 ```
 
-This will:
-- Create a Python virtual environment in `.venv/`
-- Install required dependencies (llama-cpp, huggingface-hub, etc.)
-- Download the Llama 3.2 3B model (quantized)
+#### Manual Setup
 
-### Usage
+Create and activate a virtual environment:
 
-#### Start the AI Shell Assistant
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Install the project in development mode:
+
+```bash
+pip install -e .
+```
+
+## Running the App
+
+### After Global Installation
+
+Run the CLI agent directly:
+
+```bash
+cli-agent
+```
+
+### After Virtual Environment Installation
+
+Activate the virtual environment first:
 
 ```bash
 source .venv/bin/activate
-python cli_tools.py
+cli-agent
 ```
 
-Once started, you can:
-- Ask questions about your project
-- Request command execution (AI will wrap commands in ```bash blocks)
-- Type `/readme` to analyze and update the README.md file
-- Type `quit` or `exit` to close
+## CLI Commands
 
-#### Example Interactions
+- `analyze`: Analyzes project directory structure
+- `readme`: Updates README content
+- `help`: Displays help message
 
-```
-You: What files are in this directory?
-AI: I'll check that for you.
+## Dependencies
 
-```bash
-ls -la
+- `llama-cpp-python`: Local LLM model
+- `huggingface-hub`: Hugging Face API
+- `shell-gpt`: Shell command execution
+- `click`: CLI command handling
 
-You: /readme
-AI: [Analyzes current README and suggests improvements]
-```
+## Project Structure
 
-## License
-
-This project is licensed under the MIT License.
-
-* [Henok Wehibe](https://github.com/micrometre)
+- `cli_agent/`: CLI agent code
+- `scripts/`: CLI scripts
+- `setup.sh`: Automated setup script
+- `pyproject.toml`: Project configuration

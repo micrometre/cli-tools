@@ -21,7 +21,8 @@ pip install --upgrade pip
 pip install setuptools
 
 # Install requirements 
-pip install shell-gpt click llama-cpp-python
+pip install shell-gpt click huggingface-hub llama-cpp-python
+
 
 
 
