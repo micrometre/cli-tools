@@ -58,7 +58,6 @@ AI: I'll check that for you.
 
 ```bash
 ls -la
-```
 
 You: /readme
 AI: [Analyzes current README and suggests improvements]
