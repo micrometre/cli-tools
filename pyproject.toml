@@ -1,0 +1,20 @@
+[project]
+name = "cli-agent"
+version = "0.1.0"
+description = "An AI-powered command-line assistant that uses local LLM models to help with terminal tasks, execute shell commands, and manage project documentation."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "llama-cpp-python>=0.2.0",
+    "huggingface-hub>=0.20.0",
+]
+
+[project.scripts]
+cli-agent = "cli_agent.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = []
