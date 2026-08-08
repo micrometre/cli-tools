@@ -1,111 +1,49 @@
 # CLI Agent
-
 AI-powered command-line assistant that uses local LLM models to help with terminal tasks, execute shell commands, and manage project documentation.
 
-## Overview
+## Features
 
-```bash
-# Run the hello_loop.sh script and provide AI assistance during execution
-cli-agent --run scripts/hello_loop.sh 
+*   Analyze directory structure and provide context for README updates
+*   Execute shell commands automatically
+*   Manage project documentation with LLaMA-powered chat completions
+*   Provide short, concise answers to user queries
 
-# Run the hello_loop.sh script in debug mode
-cli-agent --debug scripts/hello_loop.sh
+## Installation Steps
 
-# Update the README.md file
-cli-agent --readme README.md
+1.  Clone the repository: `git clone https://github.com/your-username/your-repo-name.git`
+2.  Navigate to the project directory: `cd your-repo-name`
+3.  Install dependencies: `pip install -r requirements.txt`
+4.  Activate the virtual environment: `source .venv/bin/activate`
+5.  Install the project globally: `pipx install . --force`
 
-```
+## Usage Examples
 
-
-
-
-## Prerequisites
-
-Before installing the CLI agent, ensure you have the following installed:
-
-- Python 3.12 or higher
-- pip (Python package installer)
-- pipx (for global installation)
-
-
-
-
-## Installation
-
-### Option 1: Global Installation
-
-Install the project globally using pip:
-
-```bash
-pip install .
-```
-
-Or use pipx for isolated installation:
-
-```bash
-pipx install .
-```
-
-### Option 2: Virtual Environment Installation
-
-#### Automated Setup
-
-Run the setup script to create a virtual environment and install dependencies:
-
-```bash
-./setup.sh
-```
-
-#### Manual Setup
-
-Create and activate a virtual environment:
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-```
-
-Install the project in development mode:
-
-```bash
-pip install -e .
-```
-
-## Running the App
-
-### After Global Installation
-
-Run the CLI agent directly:
-
-```bash
-cli-agent
-```
-
-### After Virtual Environment Installation
-
-Activate the virtual environment first:
-
-```bash
-source .venv/bin/activate
-cli-agent
-```
+*   Run the project: `./cli_agent/cli.py`
+*   Analyze the current directory: `./cli_agent/cli.py analyze`
+*   Execute a shell command: `./cli_agent/cli.py execute_command "ls -l"`
+*   Update the README: `./cli_agent/cli.py generate_readme`
 
 ## CLI Commands
 
-- `analyze`: Analyzes project directory structure
-- `readme`: Updates README content
-- `help`: Displays help message
+*   `analyze`: Analyze the current directory and provide context for README updates
+*   `execute_command`: Execute a shell command automatically
+*   `generate_readme`: Generate an updated README based on the directory analysis and files present
+*   `help`: Display this help message
+*   `start-server`: Start the LLaMA server on port 8080
 
 ## Dependencies
 
-- `llama-cpp-python`: Local LLM model
-- `huggingface-hub`: Hugging Face API
-- `shell-gpt`: Shell command execution
-- `click`: CLI command handling
+*   `llama-cpp-python`: Local LLM model for chat completions
+*   `huggingface-hub`: Hugging Face API for downloading models
+*   `shell-gpt`: Shell command execution with LLaMA-powered chat completions
+*   `click`: Command-line interface library
+*   `setuptools`: Package installation and management library
 
 ## Project Structure
 
-- `cli_agent/`: CLI agent code
-- `scripts/`: CLI scripts
-- `setup.sh`: Automated setup script
-- `pyproject.toml`: Project configuration
+The project is structured into the following directories:
+
+*   `cli_agent`: Contains the CLI agent code
+*   `docs`: Contains project documentation
+*   `scripts`: Contains script files for the project
+*   `setup.sh`: Contains setup scripts for the project

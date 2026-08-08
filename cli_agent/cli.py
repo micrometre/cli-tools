@@ -212,9 +212,49 @@ def main():
                 print(f"\n⚠️  Script '{script_name}' not found in current directory.")
             sys.exit(0)
         
+        elif sys.argv[1] == "--summarise":
+            if len(sys.argv) < 3:
+                # Check if text is being piped via stdin
+                if not sys.stdin.isatty():
+                    raw_input = sys.stdin.read()
+                else:
+                    print("\n⚠️  Please provide text or a file path to summarise.")
+                    print("Usage: cli-agent --summarise <text or file>")
+                    print("       echo 'some text' | cli-agent --summarise")
+                    sys.exit(1)
+            else:
+                raw_input = " ".join(sys.argv[2:])
+            
+            # If the argument looks like an existing file, read it
+            if os.path.exists(raw_input.strip()):
+                try:
+                    with open(raw_input.strip(), "r") as f:
+                        content_to_summarise = f.read()
+                    print(f"--- Summarising file: {raw_input.strip()} ---")
+                except Exception as e:
+                    print(f"⚠️  Could not read file '{raw_input.strip()}': {e}")
+                    sys.exit(1)
+            else:
+                content_to_summarise = raw_input
+                print(f"--- Summarising provided text ---")
+            
+            prompt = (
+                "Summarise the following content concisely. "
+                "Use clear bullet points highlighting the key points, main ideas, and any "
+                "important details. Keep the summary brief but complete.\n\n"
+                f"{content_to_summarise}"
+            )
+            messages.append({"role": "user", "content": prompt})
+            messages = _truncate_messages(messages)
+            
+            response = llm.create_chat_completion(messages=messages)
+            answer = response["choices"][0]["message"]["content"]
+            print(f"\nSummary:\n{answer}")
+            sys.exit(0)
+        
         else:
             print(f"\n⚠️  Unknown argument: {sys.argv[1]}")
-            print("Usage: cli-agent [--readme] [--run <script>] [--debug <script>]")
+            print("Usage: cli-agent [--readme] [--run <script>] [--debug <script>] [--summarise <text or file>]")
             sys.exit(1)
 
     print("--- AI Shell Assistant Initialized (type 'quit' to exit) ---")
@@ -222,6 +262,7 @@ def main():
     print("--- Use '/readme' to read and update README.md ---")
     print("--- Use '/run <script>' to execute a script and display output ---")
     print("--- Use '/debug <script>' to execute a script with debugging enabled ---")
+    print("--- Use '/summarise <text or file>' to get an AI summary of any input ---")
     print("--- Use '/chat' to start a fresh chat session (clears conversation history) ---")
     print(f"\n{current_dir_info}")
 
@@ -330,6 +371,41 @@ def main():
                     print(f"Error debugging script: {e}")
             else:
                 print(f"\n⚠️  Script '{script_name}' not found in current directory.")
+            continue
+        
+        # Handle /summarise command
+        if user_input.strip().startswith("/summarise "):
+            raw_input = user_input.strip()[11:].strip()
+            if not raw_input:
+                print(f"\n⚠️  Please provide text or a file path. Usage: /summarise <text or file>")
+                continue
+            
+            # If the argument looks like an existing file, read it
+            if os.path.exists(raw_input):
+                try:
+                    with open(raw_input, "r") as f:
+                        content_to_summarise = f.read()
+                    print(f"\n--- Summarising file: {raw_input} ---")
+                except Exception as e:
+                    print(f"\n⚠️  Could not read file '{raw_input}': {e}")
+                    continue
+            else:
+                content_to_summarise = raw_input
+                print(f"\n--- Summarising provided text ---")
+            
+            prompt = (
+                "Summarise the following content concisely. "
+                "Use clear bullet points highlighting the key points, main ideas, and any "
+                "important details. Keep the summary brief but complete.\n\n"
+                f"{content_to_summarise}"
+            )
+            messages.append({"role": "user", "content": prompt})
+            messages = _truncate_messages(messages)
+            
+            response = llm.create_chat_completion(messages=messages)
+            answer = response["choices"][0]["message"]["content"]
+            print(f"\nSummary:\n{answer}")
+            messages.append({"role": "assistant", "content": answer})
             continue
         
         # Add user message to conversation
