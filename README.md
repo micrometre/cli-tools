@@ -1,5 +1,21 @@
 # CLI Agent
 
+## Examples
+
+```bash
+# Ask a one-shot question
+cli-agent --chat "how many Python files are in this project?"
+
+# Regenerate the README
+cli-agent --readme
+
+# Summarise a file
+cli-agent --summarise README.md
+
+# Summarise piped input
+cat CHANGELOG.md | cli-agent --summarise
+```
+
 An AI-powered command-line assistant that runs a local LLM (Llama 3.2 1B via `llama-cpp-python`) to help with terminal tasks, answer questions, summarise text/files, and keep project documentation up to date.
 
 ---
@@ -73,21 +89,7 @@ Starts an interactive session. Type `quit` or `exit` to close.
 | `cli-agent --readme` | Rewrite `README.md` based on your project files |
 | `cli-agent --summarise <text or file>` | Summarise text or a file (also accepts stdin) |
 
-**Examples:**
 
-```bash
-# Ask a one-shot question
-cli-agent --chat "how many Python files are in this project?"
-
-# Regenerate the README
-cli-agent --readme
-
-# Summarise a file
-cli-agent --summarise README.md
-
-# Summarise piped input
-cat CHANGELOG.md | cli-agent --summarise
-```
 
 ---
 
