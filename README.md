@@ -1,49 +1,121 @@
 # CLI Agent
-AI-powered command-line assistant that uses local LLM models to help with terminal tasks, execute shell commands, and manage project documentation.
+
+An AI-powered command-line assistant that runs a local LLM (Llama 3.2 1B via `llama-cpp-python`) to help with terminal tasks, answer questions, summarise text/files, and keep project documentation up to date.
+
+---
 
 ## Features
 
-*   Analyze directory structure and provide context for README updates
-*   Execute shell commands automatically
-*   Manage project documentation with LLaMA-powered chat completions
-*   Provide short, concise answers to user queries
+- **Interactive chat loop** — ask questions, get answers, and have shell commands executed automatically
+- **One-shot chat** — send a single message and get an instant reply without entering the interactive loop
+- **README generator** — reads your project files and rewrites `README.md` with accurate content
+- **Summariser** — condenses any text or file into clear bullet-point summaries
+- **Auto command execution** — runs `bash` code blocks returned by the AI and feeds output back into the conversation
+- **Context-aware** — automatically scans your project directory and key config files on startup
 
-## Installation Steps
+---
 
-1.  Clone the repository: `git clone https://github.com/your-username/your-repo-name.git`
-2.  Navigate to the project directory: `cd your-repo-name`
-3.  Install dependencies: `pip install -r requirements.txt`
-4.  Activate the virtual environment: `source .venv/bin/activate`
-5.  Install the project globally: `pipx install . --force`
+## Requirements
 
-## Usage Examples
+- Python ≥ 3.12
+- [`llama-cpp-python`](https://github.com/abetlen/llama-cpp-python) ≥ 0.2.0
+- [`huggingface-hub`](https://github.com/huggingface/huggingface_hub) ≥ 0.20.0
 
-*   Run the project: `./cli_agent/cli.py`
-*   Analyze the current directory: `./cli_agent/cli.py analyze`
-*   Execute a shell command: `./cli_agent/cli.py execute_command "ls -l"`
-*   Update the README: `./cli_agent/cli.py generate_readme`
+The model (`Llama-3.2-1B-Instruct-Q4_K_M.gguf`) is downloaded automatically from Hugging Face on first run.
+
+---
+
+## Installation
+
+```bash
+# 1. Clone the repo
+git clone <repo-url>
+cd cli-tools
+
+# 2. Create and activate a virtual environment
+python -m venv .venv
+source .venv/bin/activate
+
+# 3. Install the package (editable mode)
+pip install -e .
+```
+
+The `cli-agent` command is now available in your shell.
+
+---
 
 ## CLI Commands
 
-*   `analyze`: Analyze the current directory and provide context for README updates
-*   `execute_command`: Execute a shell command automatically
-*   `generate_readme`: Generate an updated README based on the directory analysis and files present
-*   `help`: Display this help message
-*   `start-server`: Start the LLaMA server on port 8080
+### Interactive mode (no arguments)
 
-## Dependencies
+```bash
+cli-agent
+```
 
-*   `llama-cpp-python`: Local LLM model for chat completions
-*   `huggingface-hub`: Hugging Face API for downloading models
-*   `shell-gpt`: Shell command execution with LLaMA-powered chat completions
-*   `click`: Command-line interface library
-*   `setuptools`: Package installation and management library
+Starts an interactive session. Type `quit` or `exit` to close.
+
+**In-session commands:**
+
+| Command | Description |
+|---|---|
+| `/readme` | Read the current `README.md` and rewrite it using AI |
+| `/summarise <text or file>` | Summarise provided text or a file path |
+| `/chat` | Clear conversation history and start a fresh session |
+| `quit` / `exit` | Exit the assistant |
+
+---
+
+### One-shot commands
+
+| Command | Description |
+|---|---|
+| `cli-agent --chat "<message>"` | Ask a single question and print the answer |
+| `cli-agent --readme` | Rewrite `README.md` based on your project files |
+| `cli-agent --summarise <text or file>` | Summarise text or a file (also accepts stdin) |
+
+**Examples:**
+
+```bash
+# Ask a one-shot question
+cli-agent --chat "how many Python files are in this project?"
+
+# Regenerate the README
+cli-agent --readme
+
+# Summarise a file
+cli-agent --summarise README.md
+
+# Summarise piped input
+cat CHANGELOG.md | cli-agent --summarise
+```
+
+---
 
 ## Project Structure
 
-The project is structured into the following directories:
+```
+cli-tools/
+├── cli_agent/
+│   └── cli.py          # Main CLI agent entry point
+├── scripts/
+│   ├── cli_agent.py    # Standalone script version
+│   ├── cli_tools.py    # Additional CLI tooling
+│   ├── hello_loop.sh   # Example shell script
+│   └── install-llama-global.sh  # llama-server global install helper
+├── docs/               # Project documentation
+├── pyproject.toml      # Package config & entry points
+├── setup.sh            # Environment setup script
+└── README.md
+```
 
-*   `cli_agent`: Contains the CLI agent code
-*   `docs`: Contains project documentation
-*   `scripts`: Contains script files for the project
-*   `setup.sh`: Contains setup scripts for the project
+---
+
+## Model
+
+The agent uses **Llama 3.2 1B Instruct** (Q4\_K\_M quantisation, ~800 MB) downloaded from:
+
+```
+bartowski/Llama-3.2-1B-Instruct-GGUF
+```
+
+GPU offloading is enabled by default (`n_gpu_layers=-1`). Set `n_gpu_layers=0` in `cli.py` to force CPU-only inference.

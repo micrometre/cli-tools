@@ -97,8 +97,8 @@ def _extract_markdown(response_text: str) -> str:
 def main():
     # Download the model from Hugging Face
     model_path = hf_hub_download(
-        repo_id="bartowski/Llama-3.2-3B-Instruct-GGUF",
-        filename="Llama-3.2-3B-Instruct-Q4_K_M.gguf"
+        repo_id="bartowski/Llama-3.2-1B-Instruct-GGUF",
+        filename="Llama-3.2-1B-Instruct-Q4_K_M.gguf"
     )
 
     # 1. Load the model with OpenVINO backend
@@ -170,48 +170,18 @@ def main():
                 print(f"🔍 Raw response length: {len(answer)} characters")
             sys.exit(0)
         
-        elif sys.argv[1] == "--run":
+        elif sys.argv[1] == "--chat":
             if len(sys.argv) < 3:
-                print(f"\n⚠️  Please specify a script to run. Usage: cli-agent --run <script>")
+                print(f"\n⚠️  Please provide a message. Usage: cli-agent --chat <message>")
                 sys.exit(1)
-            
-            script_name = sys.argv[2]
-            if os.path.exists(script_name):
-                print(f"--- Running {script_name} ---")
-                try:
-                    result = subprocess.run(script_name, shell=True, capture_output=True, text=True)
-                    if result.stdout:
-                        print(f"Output:\n{result.stdout}")
-                    if result.stderr:
-                        print(f"Error:\n{result.stderr}")
-                    print(f"--- Exit code: {result.returncode} ---")
-                except Exception as e:
-                    print(f"Error running script: {e}")
-            else:
-                print(f"\n⚠️  Script '{script_name}' not found in current directory.")
+            user_message = " ".join(sys.argv[2:])
+            messages.append({"role": "user", "content": user_message})
+            messages = _truncate_messages(messages)
+            response = llm.create_chat_completion(messages=messages)
+            answer = response["choices"][0]["message"]["content"]
+            print(answer)
             sys.exit(0)
-        
-        elif sys.argv[1] == "--debug":
-            if len(sys.argv) < 3:
-                print(f"\n⚠️  Please specify a script to debug. Usage: cli-agent --debug <script>")
-                sys.exit(1)
-            
-            script_name = sys.argv[2]
-            if os.path.exists(script_name):
-                print(f"--- Debugging {script_name} (with bash -x) ---")
-                try:
-                    result = subprocess.run(f"bash -x {script_name}", shell=True, capture_output=True, text=True)
-                    if result.stdout:
-                        print(f"Output:\n{result.stdout}")
-                    if result.stderr:
-                        print(f"Debug Trace:\n{result.stderr}")
-                    print(f"--- Exit code: {result.returncode} ---")
-                except Exception as e:
-                    print(f"Error debugging script: {e}")
-            else:
-                print(f"\n⚠️  Script '{script_name}' not found in current directory.")
-            sys.exit(0)
-        
+
         elif sys.argv[1] == "--summarise":
             if len(sys.argv) < 3:
                 # Check if text is being piped via stdin
@@ -254,14 +224,12 @@ def main():
         
         else:
             print(f"\n⚠️  Unknown argument: {sys.argv[1]}")
-            print("Usage: cli-agent [--readme] [--run <script>] [--debug <script>] [--summarise <text or file>]")
+            print("Usage: cli-agent [--readme] [--chat <message>] [--summarise <text or file>]")
             sys.exit(1)
 
     print("--- AI Shell Assistant Initialized (type 'quit' to exit) ---")
     print("--- The AI can execute shell commands automatically ---")
     print("--- Use '/readme' to read and update README.md ---")
-    print("--- Use '/run <script>' to execute a script and display output ---")
-    print("--- Use '/debug <script>' to execute a script with debugging enabled ---")
     print("--- Use '/summarise <text or file>' to get an AI summary of any input ---")
     print("--- Use '/chat' to start a fresh chat session (clears conversation history) ---")
     print(f"\n{current_dir_info}")
@@ -327,50 +295,6 @@ def main():
             else:
                 print(f"\n⚠️  No markdown code block found in response. README not updated.")
                 print(f"🔍 Raw response length: {len(answer)} characters")
-            continue
-        
-        # Handle /run command
-        if user_input.strip().startswith("/run "):
-            script_name = user_input.strip()[5:].strip()
-            if not script_name:
-                print(f"\n⚠️  Please specify a script to run. Usage: /run <script>")
-                continue
-            
-            if os.path.exists(script_name):
-                print(f"\n--- Running {script_name} ---")
-                try:
-                    result = subprocess.run(script_name, shell=True, capture_output=True, text=True)
-                    if result.stdout:
-                        print(f"Output:\n{result.stdout}")
-                    if result.stderr:
-                        print(f"Error:\n{result.stderr}")
-                    print(f"--- Exit code: {result.returncode} ---")
-                except Exception as e:
-                    print(f"Error running script: {e}")
-            else:
-                print(f"\n⚠️  Script '{script_name}' not found in current directory.")
-            continue
-        
-        # Handle /debug command
-        if user_input.strip().startswith("/debug "):
-            script_name = user_input.strip()[7:].strip()
-            if not script_name:
-                print(f"\n⚠️  Please specify a script to debug. Usage: /debug <script>")
-                continue
-            
-            if os.path.exists(script_name):
-                print(f"\n--- Debugging {script_name} (with bash -x) ---")
-                try:
-                    result = subprocess.run(f"bash -x {script_name}", shell=True, capture_output=True, text=True)
-                    if result.stdout:
-                        print(f"Output:\n{result.stdout}")
-                    if result.stderr:
-                        print(f"Debug Trace:\n{result.stderr}")
-                    print(f"--- Exit code: {result.returncode} ---")
-                except Exception as e:
-                    print(f"Error debugging script: {e}")
-            else:
-                print(f"\n⚠️  Script '{script_name}' not found in current directory.")
             continue
         
         # Handle /summarise command
