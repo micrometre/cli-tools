@@ -45,7 +45,7 @@ The model (`Llama-3.2-1B-Instruct-Q4_K_M.gguf`) is downloaded automatically from
 
 ```bash
 # 1. Clone the repo
-git clone <repo-url>
+git clone https://github.com/micrometre/cli-tools
 cd cli-tools
 
 # 2. Create and activate a virtual environment
