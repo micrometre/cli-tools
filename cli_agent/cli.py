@@ -26,6 +26,35 @@ def _truncate_messages(messages: list, max_tokens: int = 3000) -> list:
     return truncated
 
 
+def _truncate_content(text: str, max_chars: int = 7000) -> tuple[str, bool]:
+    """Truncate content to fit within the model's context window.
+    
+    Returns (truncated_text, was_truncated).
+    max_chars ≈ 2500 tokens, leaving headroom for prompt boilerplate and response.
+    """
+    if len(text) <= max_chars:
+        return text, False
+    # Keep the tail of the content — most recent lines are most useful for logs
+    truncated = text[-max_chars:]
+    # Don't cut mid-line
+    newline_pos = truncated.find('\n')
+    if newline_pos > 0:
+        truncated = truncated[newline_pos + 1:]
+    return truncated, True
+
+
+def _read_log_tail(filepath: str, max_lines: int = 300) -> tuple[str, int]:
+    """Read the last max_lines lines from a log file.
+    
+    Returns (content, total_line_count).
+    """
+    with open(filepath, 'r', errors='replace') as f:
+        lines = f.readlines()
+    total = len(lines)
+    tail = lines[-max_lines:]
+    return ''.join(tail), total
+
+
 def _gather_project_context() -> str:
     """Read key project files and return them as a formatted context string."""
     context_parts = []
@@ -97,8 +126,8 @@ def _extract_markdown(response_text: str) -> str:
 def main():
     # Download the model from Hugging Face
     model_path = hf_hub_download(
-        repo_id="bartowski/Llama-3.2-1B-Instruct-GGUF",
-        filename="Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+        repo_id="bartowski/Llama-3.2-3B-Instruct-GGUF",
+        filename="Llama-3.2-3B-Instruct-Q4_K_M.gguf"
     )
 
     # 1. Load the model with OpenVINO backend
@@ -183,6 +212,9 @@ def main():
             sys.exit(0)
 
         elif sys.argv[1] == "--summarise":
+            # Use a lean system message — no directory listing needed for summarisation
+            messages[0] = {"role": "system", "content": "You are a helpful assistant. Summarise content clearly and concisely."}
+
             if len(sys.argv) < 3:
                 # Check if text is being piped via stdin
                 if not sys.stdin.isatty():
@@ -208,6 +240,11 @@ def main():
                 content_to_summarise = raw_input
                 print(f"--- Summarising provided text ---")
             
+            # Truncate content to fit context window before building prompt
+            content_to_summarise, was_truncated = _truncate_content(content_to_summarise)
+            if was_truncated:
+                print(f"⚠️  Input was very large; summarising the final portion only.")
+            
             prompt = (
                 "Summarise the following content concisely. "
                 "Use clear bullet points highlighting the key points, main ideas, and any "
@@ -222,15 +259,60 @@ def main():
             print(f"\nSummary:\n{answer}")
             sys.exit(0)
         
+        elif sys.argv[1] == "--logs":
+            # Use a lean system message — directory listing wastes tokens and is irrelevant here
+            messages[0] = {"role": "system", "content": "You are a Linux system expert. Analyse log files and provide clear, actionable insights."}
+
+            # Default to syslog; allow custom path as next argument
+            log_file = sys.argv[2] if len(sys.argv) > 2 else "/var/log/syslog"
+            
+            if not os.path.exists(log_file):
+                print(f"⚠️  Log file not found: {log_file}")
+                print("Usage: cli-agent --logs [/path/to/logfile]")
+                sys.exit(1)
+            
+            print(f"--- Analysing log file: {log_file} ---")
+            try:
+                content, total_lines = _read_log_tail(log_file, max_lines=300)
+            except PermissionError:
+                print(f"⚠️  Permission denied reading {log_file}. Try: sudo cli-agent --logs {log_file}")
+                sys.exit(1)
+            except Exception as e:
+                print(f"⚠️  Could not read log file: {e}")
+                sys.exit(1)
+            
+            content, was_truncated = _truncate_content(content)
+            shown_lines = content.count('\n')
+            if total_lines > 300 or was_truncated:
+                print(f"📋 File has {total_lines} lines total; analysing the most recent ~{shown_lines} lines.")
+            
+            prompt = (
+                f"Analyse the following log file excerpt from '{log_file}' and provide clear insights.\n"
+                "Structure your response with these sections:\n"
+                "🔴 ERRORS & CRITICAL ISSUES — list any error or critical log entries\n"
+                "⚠️  WARNINGS — notable warnings that may need attention\n"
+                "📊 ACTIVITY SUMMARY — what the system was doing (services, processes, events)\n"
+                "💡 RECOMMENDATIONS — any actions worth taking based on what you see\n\n"
+                f"Log excerpt:\n{content}"
+            )
+            messages.append({"role": "user", "content": prompt})
+            messages = _truncate_messages(messages)
+            
+            response = llm.create_chat_completion(messages=messages)
+            answer = response["choices"][0]["message"]["content"]
+            print(f"\n{answer}")
+            sys.exit(0)
+        
         else:
             print(f"\n⚠️  Unknown argument: {sys.argv[1]}")
-            print("Usage: cli-agent [--readme] [--chat <message>] [--summarise <text or file>]")
+            print("Usage: cli-agent [--readme] [--chat <message>] [--summarise <text or file>] [--logs [logfile]]")
             sys.exit(1)
 
     print("--- AI Shell Assistant Initialized (type 'quit' to exit) ---")
     print("--- The AI can execute shell commands automatically ---")
     print("--- Use '/readme' to read and update README.md ---")
     print("--- Use '/summarise <text or file>' to get an AI summary of any input ---")
+    print("--- Use '/logs [logfile]' to analyse a log file (default: /var/log/syslog) ---")
     print("--- Use '/chat' to start a fresh chat session (clears conversation history) ---")
     print(f"\n{current_dir_info}")
 
@@ -317,6 +399,10 @@ def main():
                 content_to_summarise = raw_input
                 print(f"\n--- Summarising provided text ---")
             
+            content_to_summarise, was_truncated = _truncate_content(content_to_summarise)
+            if was_truncated:
+                print(f"⚠️  Input was very large; summarising the final portion only.")
+            
             prompt = (
                 "Summarise the following content concisely. "
                 "Use clear bullet points highlighting the key points, main ideas, and any "
@@ -329,6 +415,48 @@ def main():
             response = llm.create_chat_completion(messages=messages)
             answer = response["choices"][0]["message"]["content"]
             print(f"\nSummary:\n{answer}")
+            messages.append({"role": "assistant", "content": answer})
+            continue
+        
+        # Handle /logs command
+        if user_input.strip().startswith("/logs"):
+            parts = user_input.strip().split(maxsplit=1)
+            log_file = parts[1] if len(parts) > 1 else "/var/log/syslog"
+            
+            if not os.path.exists(log_file):
+                print(f"\n⚠️  Log file not found: {log_file}")
+                continue
+            
+            print(f"\n--- Analysing log file: {log_file} ---")
+            try:
+                content, total_lines = _read_log_tail(log_file, max_lines=300)
+            except PermissionError:
+                print(f"⚠️  Permission denied. Try running with sudo.")
+                continue
+            except Exception as e:
+                print(f"⚠️  Could not read log file: {e}")
+                continue
+            
+            content, was_truncated = _truncate_content(content)
+            shown_lines = content.count('\n')
+            if total_lines > 300 or was_truncated:
+                print(f"📋 File has {total_lines} lines total; analysing the most recent ~{shown_lines} lines.")
+            
+            prompt = (
+                f"Analyse the following log file excerpt from '{log_file}' and provide clear insights.\n"
+                "Structure your response with these sections:\n"
+                "🔴 ERRORS & CRITICAL ISSUES — list any error or critical log entries\n"
+                "⚠️  WARNINGS — notable warnings that may need attention\n"
+                "📊 ACTIVITY SUMMARY — what the system was doing (services, processes, events)\n"
+                "💡 RECOMMENDATIONS — any actions worth taking based on what you see\n\n"
+                f"Log excerpt:\n{content}"
+            )
+            messages.append({"role": "user", "content": prompt})
+            messages = _truncate_messages(messages)
+            
+            response = llm.create_chat_completion(messages=messages)
+            answer = response["choices"][0]["message"]["content"]
+            print(f"\n{answer}")
             messages.append({"role": "assistant", "content": answer})
             continue
         
