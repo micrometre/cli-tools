@@ -39,7 +39,18 @@ An AI-powered command-line assistant that runs a local LLM (Llama 3.2 1B via `ll
 
 The model (`Llama-3.2-1B-Instruct-Q4_K_M.gguf`) is downloaded automatically from Hugging Face on first run.
 
----
+
+# Recommendation  model (Intel iGPU)
+
+- Llama-3.2-1B-Instruct-Q4_K_M (800 MB)
+
+## Factors	
+- Officially validated	It's the only model used in every example in the OpenVINO docs
+- iGPU VRAM budget	~800 MB — easily fits in Intel Iris Xe shared memory
+- Speed	Very fast decode on GPU with GGML_OPENVINO_STATEFUL_EXECUTION=1
+- Context	128K training context (use -c 4096 to stay within iGPU limits)
+
+
 
 ## Installation
 
