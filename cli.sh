@@ -143,19 +143,14 @@ infer() {
     t_start=$(date +%s%N)
 
     # -cnv --single-turn -p "..."  →  one turn then exit cleanly.
-    #
-    # --single-turn only recognises -p/--prompt as a "predefined first turn";
-    # using -f (file prompt) instead causes it to enter interactive mode and
-    # triggers the peg-native grammar validator error.
-    #
-    # The user prompt is passed inline via -p. At ~7000 chars max it is well
-    # under Linux ARG_MAX (~2 MB), so no shell argument-length issue.
-    # The system prompt stays in -sysf because it can be large (dir listing).
+    # stdout pipe: strip the "> <prompt>" echo, timing line, and "Exiting..."
+    # that llama-cli writes to stdout in -cnv mode (not to stderr).
     llama-cli "${LLAMA_COMMON[@]}" \
         -sysf "$sys_file" \
         -p    "$user_prompt" \
         -cnv --single-turn \
-        2> >(_filter_llama_noise >&2)
+        2> >(_filter_llama_noise >&2) \
+        | grep -vE '^> |^\[ Prompt:|^Exiting\.\.\.$'
 
     local exit_code=$?
     local t_end
@@ -232,12 +227,34 @@ extract_markdown() {
         '
 }
 
+# ─── Helper: extract and run ```bash blocks from an AI response ───────────────
+# exec_bash_blocks <response_text>
+# Finds every ```bash...``` fence, prints the command, runs it, shows output.
+exec_bash_blocks() {
+    local response="$1"
+    local cmd
+    local found_any=false
+
+    while IFS= read -r cmd; do
+        [[ -z "${cmd// }" ]] && continue
+        found_any=true
+        echo ""
+        echo -e "${CYN}▶ Executing:${RST} ${BLD}${cmd}${RST}"
+        # Run in a subshell so a failing command doesn't abort the script
+        ( eval "$cmd" ) || true
+    done < <(printf '%s' "$response" \
+        | sed 's/\(.*[^`]\)```/\1\n```/g' \
+        | awk '/^```bash$/{p=1;next} /^```$/ && p{p=0;next} p{print}')
+
+    [[ "$found_any" == true ]] && echo ""
+}
+
 # ─── Build the interactive system prompt with live directory listing ────────────
 DIR_INFO="Project file listing (excluding .venv and .git):
 $(project_file_listing)"
 
 INTERACTIVE_SYS="You are a helpful terminal assistant. Answer user questions directly and concisely. \
-When you need to run a shell command, wrap it in \`\`\`bash code blocks and the output will be shown to you. \
+When you need to run a shell command, wrap it in \`\`\`bash code blocks — they will be executed automatically. \
 Do NOT suggest or mention README commands unless the user explicitly asks about README or documentation.
 
 ${DIR_INFO}"
@@ -257,7 +274,10 @@ case "$CMD" in
     fi
     shift
     USER_MSG="$*"
-    infer "$INTERACTIVE_SYS" "$USER_MSG"
+    # Capture response so we can both print it and auto-run any ```bash blocks
+    RESPONSE=$(infer "$INTERACTIVE_SYS" "$USER_MSG")
+    echo "$RESPONSE"
+    exec_bash_blocks "$RESPONSE"
     ;;
 
 # ── --summarise ────────────────────────────────────────────────────────────────
