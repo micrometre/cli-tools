@@ -58,26 +58,43 @@ Models are downloaded automatically from Hugging Face on first run via `llama-cl
 git clone https://github.com/micrometre/cli-tools
 cd cli-tools
 
-# 2. Make the script executable
-chmod +x cli.sh
-
-# 3. (Optional) Install llama-cli if not already available
+# 2. (Optional) Install llama-cli if not already available
 #    See: https://github.com/ggerganov/llama.cpp#build
 #    Or use the helper script:
 bash scripts/install-llama-global.sh
 ```
 
-Run directly from the repo:
+### Install to `~/.local/bin/` *(recommended)*
+
+```bash
+bash install.sh
+```
+
+This copies `cli.sh` to `~/.local/bin/cli-agent`, makes it executable, and
+checks that `~/.local/bin` is on your `PATH`. If it isn't, the script will
+print the exact line to add to your `~/.bashrc`.
+
+```bash
+cli-agent --chat "hello"
+```
+
+**Options:**
+
+| Flag | Description |
+|---|---|
+| *(none)* | Install as `cli-agent` (default) |
+| `--name <cmd>` | Install under a custom command name, e.g. `--name ai` |
+| `--uninstall` | Remove the installed command |
+
+```bash
+bash install.sh --name ai        # install as 'ai'
+bash install.sh --uninstall      # remove cli-agent
+```
+
+### Run directly without installing
 
 ```bash
 bash cli.sh --chat "hello"
-```
-
-Or symlink/copy to somewhere on your `$PATH` for global access:
-
-```bash
-sudo ln -s "$(pwd)/cli.sh" /usr/local/bin/cli-agent
-cli-agent --chat "hello"
 ```
 
 ---
@@ -224,6 +241,7 @@ All models are Q4\_K\_M quantised GGUFs from the `bartowski` collection on Huggi
 ```
 cli-tools/
 ├── cli.sh                          # Main CLI agent (pure bash)
+├── install.sh                      # Install cli.sh to ~/.local/bin/
 ├── scripts/
 │   └── install-llama-global.sh     # llama.cpp global install helper
 ├── Makefile                        # make start-server (llama-server on :8080)
