@@ -352,6 +352,7 @@ ${CONTENT}"
     UNIT=""
     N_LINES=200
     BOOT_ONLY=false
+    ERRORS_ONLY=false
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -362,6 +363,8 @@ ${CONTENT}"
                 shift ;;
             --boot)
                 BOOT_ONLY=true; shift ;;
+            --errors)
+                ERRORS_ONLY=true; shift ;;
             *)
                 UNIT="$1"; shift ;;
         esac
@@ -373,11 +376,16 @@ ${CONTENT}"
     fi
 
     JCTL_CMD=(journalctl --no-pager -n "$N_LINES" --output=short-precise)
-    [[ "$BOOT_ONLY" == true ]] && JCTL_CMD+=(-b)
-    [[ -n "$UNIT" ]]           && JCTL_CMD+=(-u "$UNIT")
+    [[ "$BOOT_ONLY"   == true ]] && JCTL_CMD+=(-b)
+    [[ "$ERRORS_ONLY" == true ]] && JCTL_CMD+=(-p err)   # syslog priority ≤3 (emerg/alert/crit/err)
+    [[ -n "$UNIT" ]]             && JCTL_CMD+=(-u "$UNIT")
 
     UNIT_LABEL="${UNIT:-system journal}"
-    echo "--- Querying journalctl: ${UNIT_LABEL} (last ${N_LINES} lines) ---"
+    if [[ "$ERRORS_ONLY" == true ]]; then
+        echo "--- Querying journalctl: ${UNIT_LABEL} — errors only (priority ≤3, last ${N_LINES} entries) ---"
+    else
+        echo "--- Querying journalctl: ${UNIT_LABEL} (last ${N_LINES} lines) ---"
+    fi
 
     if ! JOURNAL_OUTPUT=$("${JCTL_CMD[@]}" 2>&1); then
         echo -e "${RED}⚠️   journalctl error: ${JOURNAL_OUTPUT}${RST}" >&2
@@ -385,7 +393,11 @@ ${CONTENT}"
     fi
 
     if [[ -z "${JOURNAL_OUTPUT// }" ]]; then
-        echo "ℹ️   No journal entries found for: ${UNIT_LABEL}"
+        if [[ "$ERRORS_ONLY" == true ]]; then
+            echo "✅  No errors found in: ${UNIT_LABEL}"
+        else
+            echo "ℹ️   No journal entries found for: ${UNIT_LABEL}"
+        fi
         exit 0
     fi
 
@@ -396,7 +408,18 @@ ${CONTENT}"
         echo -e "📋 Output was large; analysing the most recent ~${SHOWN} lines."
     fi
 
-    PROMPT="Analyse the following systemd journal output for '${UNIT_LABEL}' and provide clear insights.
+    if [[ "$ERRORS_ONLY" == true ]]; then
+        PROMPT="Analyse the following error-level journal entries for '${UNIT_LABEL}'.
+These are filtered to priority ≤3 (emerg/alert/crit/err) only.
+Structure your response with these sections:
+🔴 ERROR DETAILS — describe each error entry, what it means, and likely cause
+💡 ROOT CAUSE ANALYSIS — what is most likely causing these errors
+🛠  REMEDIATION STEPS — concrete commands or actions to fix the issues
+
+Journal errors:
+${JOURNAL_OUTPUT}"
+    else
+        PROMPT="Analyse the following systemd journal output for '${UNIT_LABEL}' and provide clear insights.
 Structure your response with these sections:
 🔴 ERRORS & CRITICAL ISSUES — list any error or failed entries
 ⚠️  WARNINGS — notable warnings that may need attention
@@ -405,6 +428,7 @@ Structure your response with these sections:
 
 Journal output:
 ${JOURNAL_OUTPUT}"
+    fi
 
     echo ""
     infer "$SYS_JCTL" "$PROMPT"

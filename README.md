@@ -116,12 +116,19 @@ bash cli.sh --journalctl [unit] [--lines N] [--boot]
 | `unit` | *(all)* | systemd unit name, e.g. `ssh`, `nginx`, `NetworkManager` |
 | `--lines N` | `200` | Number of most-recent lines to fetch |
 | `--boot` | off | Limit to entries from the current boot only |
+| `--errors` | off | Show only error-level entries (priority ≤3: emerg/alert/crit/err) |
 
 ```bash
 bash cli.sh --journalctl ssh
 bash cli.sh --journalctl nginx --lines 100
 bash cli.sh --journalctl kernel --boot
 bash cli.sh --model 8b --journalctl sshd --lines 50 --boot
+
+# Show only errors and above (emerg/alert/crit/err) — AI explains root cause + fix
+bash cli.sh --journalctl --errors                      # all services, errors only
+bash cli.sh --journalctl ssh --errors                  # SSH errors only
+bash cli.sh --journalctl kernel --errors --boot        # kernel errors this boot
+bash cli.sh --model 8b --journalctl nginx --errors     # deep analysis with 8B model
 ```
 
 AI response is structured into four sections:
