@@ -1,55 +1,53 @@
 # CLI Agent
 
-An AI-powered command-line assistant that runs a **local LLM** (via `llama-cpp-python`) to help with terminal tasks, answer questions, summarise text/files, analyse log files, and keep project documentation up to date — entirely offline, no API keys required.
+An AI-powered command-line assistant written entirely in **bash**. It uses `llama-cli` (from [llama.cpp](https://github.com/ggerganov/llama.cpp)) to run a local LLM for terminal tasks, log analysis, file summarisation, and project documentation — entirely offline, no API keys required.
 
 ---
 
 ## Quick Examples
 
 ```bash
-# --- 1B model: fastest, great for quick questions and simple tasks ---
-cli-agent --model 1b --chat "what is the difference between apt and apt-get?"
-cli-agent --model 1b --summarise README.md
+# --- 1B model: fastest, great for quick questions ---
+bash cli.sh --model 1b --chat "what is the difference between apt and apt-get?"
+bash cli.sh --model 1b --summarise README.md
 
 # --- 3B model (default): best balance of speed and quality ---
-cli-agent --journalctl ssh                          # analyse SSH journal
-cli-agent --logs /var/log/syslog                   # analyse syslog
-cli-agent --summarise README.md                    # summarise a file
-cat CHANGELOG.md | cli-agent --summarise           # summarise piped input
-cli-agent --chat "how many Python files are in this project?"
-cli-agent --readme                                 # regenerate README.md
+bash cli.sh --journalctl ssh                      # analyse SSH journal
+bash cli.sh --logs /var/log/syslog                # analyse syslog
+bash cli.sh --summarise README.md                 # summarise a file
+cat CHANGELOG.md | bash cli.sh --summarise        # summarise piped input
+bash cli.sh --chat "how do I list open ports?"
+bash cli.sh --readme                              # regenerate this README
 
-# --- 8B model (DeepSeek): best quality, deeper reasoning ---
-cli-agent --model 8b --journalctl nginx --lines 100
-cli-agent --model 8b --logs /var/log/auth.log
-cli-agent --model 8b --journalctl kernel --lines 100 --boot
-cli-agent --model 8b --chat "explain what is causing these kernel errors"
+# --- 8B model: best quality, deeper reasoning ---
+bash cli.sh --model 8b --journalctl nginx --lines 100
+bash cli.sh --model 8b --logs /var/log/auth.log
+bash cli.sh --model deepseek --journalctl kernel --lines 100 --boot
 ```
 
 ---
 
 ## Features
 
-- **Interactive chat loop** — ask questions, get answers, and have shell commands executed automatically
-- **One-shot chat** — send a single message and get an instant reply without entering the interactive loop
-- **Log file analyser** (`--logs`) — reads any log file and produces structured insights: errors, warnings, activity summary, and recommendations
-- **systemd journal analyser** (`--journalctl`) — runs `journalctl` for any unit (e.g. `ssh`, `nginx`, `NetworkManager`) and analyses the output with AI
-- **Model selector** (`--model`) — choose between the 1B, 3B, or 8B model at runtime; works with any command
-- **README generator** — reads your project files and rewrites `README.md` with accurate content
-- **Summariser** — condenses any text or file into clear bullet-point summaries; accepts stdin
-- **Auto command execution** — runs `bash` code blocks returned by the AI and feeds output back into the conversation
-- **Context-aware** — automatically scans your project directory and key config files on startup
+- **Zero Python dependency** — pure bash + `llama-cli`, nothing else needed
+- **Interactive chat** — native `llama-cli` conversation mode with built-in history
+- **One-shot chat** (`--chat`) — fire a single question and get an instant reply
+- **Log file analyser** (`--logs`) — structured AI insights: errors, warnings, activity summary, recommendations
+- **systemd journal analyser** (`--journalctl`) — analyse any unit's journal output with AI
+- **Text/file summariser** (`--summarise`) — condenses any text or file into bullet-point summaries; accepts stdin
+- **README generator** (`--readme`) — reads your project files and rewrites `README.md` with accurate content
+- **Model selector** (`--model`) — switch between 1B, 3B, 8B, or DeepSeek models at runtime, with any command
+- **Automatic HF model cache** — models are downloaded from Hugging Face on first use and cached locally by `llama-cli`
 
 ---
 
 ## Requirements
 
-- Python ≥ 3.12
-- [`llama-cpp-python`](https://github.com/abetlen/llama-cpp-python) ≥ 0.2.0
-- [`huggingface-hub`](https://github.com/huggingface/huggingface_hub) ≥ 0.20.0
-- `journalctl` available (standard on Debian/Ubuntu with systemd)
+- [`llama-cli`](https://github.com/ggerganov/llama.cpp) — installed and available in `$PATH`
+- `journalctl` — standard on Debian/Ubuntu with systemd (only needed for `--journalctl`)
+- `bc`, `grep`, `awk`, `mktemp` — standard POSIX utilities (present on any Linux system)
 
-Models are downloaded automatically from Hugging Face on first use.
+Models are downloaded automatically from Hugging Face on first run via `llama-cli`'s built-in `--hf-repo` / `--hf-file` flags.
 
 ---
 
@@ -60,36 +58,49 @@ Models are downloaded automatically from Hugging Face on first use.
 git clone https://github.com/micrometre/cli-tools
 cd cli-tools
 
-# 2. Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate
+# 2. Make the script executable
+chmod +x cli.sh
 
-# 3. Install the package (editable mode)
-pip install -e .
+# 3. (Optional) Install llama-cli if not already available
+#    See: https://github.com/ggerganov/llama.cpp#build
+#    Or use the helper script:
+bash scripts/install-llama-global.sh
 ```
 
-The `cli-agent` command is now available in your shell.
+Run directly from the repo:
+
+```bash
+bash cli.sh --chat "hello"
+```
+
+Or symlink/copy to somewhere on your `$PATH` for global access:
+
+```bash
+sudo ln -s "$(pwd)/cli.sh" /usr/local/bin/cli-agent
+cli-agent --chat "hello"
+```
 
 ---
 
-## CLI Commands
+## Commands
 
-### `--model` — select a model (global flag, works with any command)
+### `--model` — select a model *(global flag, works with any command)*
 
 ```bash
-cli-agent --model <alias> [command ...]
+bash cli.sh --model <alias> [command ...]
 ```
 
-| Alias | Model | Size |
+| Alias | Model | Approx. Size |
 |---|---|---|
-| `1b` | Llama-3.2-1B-Instruct Q4_K_M | ~800 MB |
-| `3b` *(default)* | Llama-3.2-3B-Instruct Q4_K_M | ~2 GB |
-| `8b` / `deepseek` | DeepSeek-R1-Distill-Llama-8B Q4_K_M | ~5 GB |
+| `1b` | Llama-3.2-1B-Instruct Q4\_K\_M | ~800 MB |
+| `3b` *(default)* | Llama-3.2-3B-Instruct Q4\_K\_M | ~2 GB |
+| `8b` | Meta-Llama-3.1-8B-Instruct Q4\_K\_M | ~5 GB |
+| `deepseek` | DeepSeek-R1-Distill-Llama-8B Q4\_K\_M | ~5 GB |
 
 ```bash
-cli-agent --model 1b --journalctl ssh
-cli-agent --model deepseek --logs /var/log/syslog
-cli-agent --model 3b          # interactive chat
+bash cli.sh --model 1b --journalctl ssh
+bash cli.sh --model deepseek --logs /var/log/syslog
+bash cli.sh --model 8b          # interactive chat with 8B model
 ```
 
 ---
@@ -97,7 +108,7 @@ cli-agent --model 3b          # interactive chat
 ### `--journalctl` — analyse systemd journal logs
 
 ```bash
-cli-agent --journalctl [unit] [--lines N] [--boot]
+bash cli.sh --journalctl [unit] [--lines N] [--boot]
 ```
 
 | Option | Default | Description |
@@ -107,13 +118,13 @@ cli-agent --journalctl [unit] [--lines N] [--boot]
 | `--boot` | off | Limit to entries from the current boot only |
 
 ```bash
-cli-agent --journalctl ssh
-cli-agent --journalctl nginx --lines 100
-cli-agent --journalctl kernel --boot
-cli-agent --model 8b --journalctl sshd --lines 50 --boot
+bash cli.sh --journalctl ssh
+bash cli.sh --journalctl nginx --lines 100
+bash cli.sh --journalctl kernel --boot
+bash cli.sh --model 8b --journalctl sshd --lines 50 --boot
 ```
 
-The AI response is structured into four sections:
+AI response is structured into four sections:
 - 🔴 **Errors & Critical Issues**
 - ⚠️ **Warnings**
 - 📊 **Activity Summary**
@@ -124,16 +135,16 @@ The AI response is structured into four sections:
 ### `--logs` — analyse a log file
 
 ```bash
-cli-agent --logs [/path/to/logfile]
+bash cli.sh --logs [/path/to/logfile]
 ```
 
 Defaults to `/var/log/syslog` if no path is given. Reads the most recent lines and produces the same four-section analysis as `--journalctl`.
 
 ```bash
-cli-agent --logs
-cli-agent --logs /var/log/auth.log
-cli-agent --logs /var/log/kern.log
-sudo cli-agent --logs /var/log/syslog   # if permission denied
+bash cli.sh --logs
+bash cli.sh --logs /var/log/auth.log
+bash cli.sh --logs /var/log/kern.log
+sudo bash cli.sh --logs /var/log/syslog     # if permission denied
 ```
 
 ---
@@ -141,12 +152,12 @@ sudo cli-agent --logs /var/log/syslog   # if permission denied
 ### `--chat` — one-shot question
 
 ```bash
-cli-agent --chat "<message>"
+bash cli.sh --chat "<message>"
 ```
 
 ```bash
-cli-agent --chat "what services are running on port 80?"
-cli-agent --model 1b --chat "explain what a Makefile does"
+bash cli.sh --chat "what services are running on port 80?"
+bash cli.sh --model 1b --chat "explain what a Makefile does"
 ```
 
 ---
@@ -154,14 +165,14 @@ cli-agent --model 1b --chat "explain what a Makefile does"
 ### `--summarise` — summarise text or a file
 
 ```bash
-cli-agent --summarise <text or file>
-echo "..." | cli-agent --summarise
+bash cli.sh --summarise <text or file>
+echo "..." | bash cli.sh --summarise
 ```
 
 ```bash
-cli-agent --summarise README.md
-cli-agent --summarise "the quick brown fox..."
-cat /var/log/dpkg.log | cli-agent --summarise
+bash cli.sh --summarise README.md
+bash cli.sh --summarise "the quick brown fox..."
+cat /var/log/dpkg.log | bash cli.sh --summarise
 ```
 
 ---
@@ -169,45 +180,35 @@ cat /var/log/dpkg.log | cli-agent --summarise
 ### `--readme` — regenerate README.md
 
 ```bash
-cli-agent --readme
+bash cli.sh --readme
 ```
 
-Reads key project files (`pyproject.toml`, `setup.py`, `requirements.txt`, Python sources, etc.) and rewrites `README.md` with accurate, up-to-date content.
+Reads key project files (`pyproject.toml`, `Makefile`, `requirements.txt`, source files, etc.) and rewrites `README.md` with accurate, up-to-date content.
 
 ---
 
-### Interactive mode (no arguments)
+### Interactive mode *(no arguments)*
 
 ```bash
-cli-agent
+bash cli.sh
 ```
 
-Starts an interactive session. Type `quit` or `exit` to close.
+Launches `llama-cli` in conversation mode — full multi-turn chat with history maintained internally. Press `Ctrl+C` to quit.
 
-**In-session slash commands:**
-
-| Command | Description |
-|---|---|
-| `/journalctl [unit] [--lines N] [--boot]` | Analyse systemd journal for a unit |
-| `/logs [file]` | Analyse a log file (default: `/var/log/syslog`) |
-| `/summarise <text or file>` | Summarise provided text or a file |
-| `/readme` | Read the current `README.md` and rewrite it using AI |
-| `/chat` | Clear conversation history and start a fresh session |
-| `quit` / `exit` | Exit the assistant |
+> **Tip:** For log analysis and summarisation inside an interactive session, exit and use the dedicated CLI flags — they produce cleaner, structured output.
 
 ---
 
 ## Models
 
-All models are Q4\_K\_M quantised GGUFs from the `bartowski` collection on Hugging Face and are cached locally after the first download.
+All models are Q4\_K\_M quantised GGUFs from the `bartowski` collection on Hugging Face, downloaded and cached automatically on first use.
 
-| Alias | Repo | Notes |
+| Alias | HuggingFace Repo | Notes |
 |---|---|---|
-| `1b` | `bartowski/Llama-3.2-1B-Instruct-GGUF` | Fastest; fits easily in Intel Iris Xe iGPU shared memory |
-| `3b` | `bartowski/Llama-3.2-3B-Instruct-GGUF` | Good balance of speed and quality — **default** |
-| `8b` / `deepseek` | `bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF` | Best quality; requires more VRAM/RAM |
-
-GPU offloading is enabled by default (`n_gpu_layers=-1`). To force CPU-only inference, set `n_gpu_layers=0` in `cli_agent/cli.py`.
+| `1b` | `bartowski/Llama-3.2-1B-Instruct-GGUF` | Fastest; ideal for quick questions |
+| `3b` | `bartowski/Llama-3.2-3B-Instruct-GGUF` | Best balance of speed and quality — **default** |
+| `8b` | `bartowski/Meta-Llama-3.1-8B-Instruct-GGUF` | Higher quality, more VRAM/RAM required |
+| `deepseek` | `bartowski/DeepSeek-R1-Distill-Llama-8B-GGUF` | Deep reasoning variant |
 
 ---
 
@@ -215,15 +216,17 @@ GPU offloading is enabled by default (`n_gpu_layers=-1`). To force CPU-only infe
 
 ```
 cli-tools/
-├── cli_agent/
-│   └── cli.py          # Main CLI agent entry point
+├── cli.sh                          # Main CLI agent (pure bash)
 ├── scripts/
-│   ├── cli_agent.py    # Standalone script version
-│   ├── cli_tools.py    # Additional CLI tooling
-│   ├── hello_loop.sh   # Example shell script
-│   └── install-llama-global.sh  # llama-server global install helper
-├── docs/               # Project documentation
-├── pyproject.toml      # Package config & entry points
-├── setup.sh            # Environment setup script
+│   └── install-llama-global.sh     # llama.cpp global install helper
+├── Makefile                        # make start-server (llama-server on :8080)
 └── README.md
+```
+
+---
+
+## Makefile
+
+```bash
+make start-server   # start llama-server on port 8080 (for other tools / API access)
 ```
