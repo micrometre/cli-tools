@@ -3,7 +3,7 @@
 # Mirrors the behaviour of cli.py without any Python dependencies.
 #
 # Usage:
-#   cli-agent [--model 1b|3b|8b|deepseek] <command> [options]
+#   cli-agent [--model 1b|3b|8b|deepseek] [--remote user@host] <command> [options]
 #
 # Commands:
 #   (no command)                         Interactive conversation session
@@ -12,6 +12,7 @@
 #   --logs [/path/to/logfile]            Analyse a log file (default: /var/log/syslog)
 #   --journalctl [unit] [--lines N] [--boot]  Analyse systemd journal
 #   --readme                             Generate / update README.md
+#   --remote user@host                   Fetch logs/journal from a remote host via SSH
 
 set -euo pipefail
 
@@ -57,6 +58,7 @@ fi
 
 # ─── Argument parsing — strip --model anywhere in argv ────────────────────────
 MODEL_KEY="$DEFAULT_MODEL"
+REMOTE_HOST=""
 REMAINING_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -70,6 +72,14 @@ while [[ $# -gt 0 ]]; do
                 echo -e "${YLW}    Defaulting to '$DEFAULT_MODEL'.${RST}" >&2
             else
                 echo -e "${YLW}⚠️   --model requires a value. Available: ${!MODEL_REPOS[*]}${RST}" >&2
+            fi
+            ;;
+        --remote)
+            shift
+            if [[ $# -gt 0 ]]; then
+                REMOTE_HOST="$1"
+            else
+                echo -e "${YLW}⚠️   --remote requires a value, e.g. --remote user@host${RST}" >&2
             fi
             ;;
         *)
@@ -323,22 +333,32 @@ ${CONTENT}"
     SYS_LOGS="You are a Linux system expert. Analyse log files and provide clear, actionable insights."
     LOG_FILE="${2:-/var/log/syslog}"
 
-    if [[ ! -e "$LOG_FILE" ]]; then
-        echo -e "${RED}⚠️   Log file not found: $LOG_FILE${RST}" >&2
-        echo    "Usage: cli-agent --logs [/path/to/logfile]" >&2
-        exit 1
+    if [[ -n "$REMOTE_HOST" ]]; then
+        echo "--- Analysing log file on ${REMOTE_HOST}: ${LOG_FILE} ---"
+        if ! CONTENT=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE_HOST" \
+                "tail -n ${MAX_LOG_LINES} ${LOG_FILE}" 2>&1); then
+            echo -e "${RED}⚠️   SSH error fetching ${LOG_FILE} from ${REMOTE_HOST}:${RST}" >&2
+            echo    "$CONTENT" >&2
+            exit 1
+        fi
+        TOTAL_LINES=$(printf '%s' "$CONTENT" | wc -l)
+    else
+        if [[ ! -e "$LOG_FILE" ]]; then
+            echo -e "${RED}⚠️   Log file not found: $LOG_FILE${RST}" >&2
+            echo    "Usage: cli-agent --logs [/path/to/logfile]" >&2
+            exit 1
+        fi
+
+        if [[ ! -r "$LOG_FILE" ]]; then
+            echo -e "${RED}⚠️   Permission denied reading $LOG_FILE.${RST}" >&2
+            echo    "Try: sudo cli-agent --logs $LOG_FILE" >&2
+            exit 1
+        fi
+
+        echo "--- Analysing log file: $LOG_FILE ---"
+        TOTAL_LINES=$(wc -l < "$LOG_FILE")
+        CONTENT=$(tail -n "$MAX_LOG_LINES" "$LOG_FILE")
     fi
-
-    if [[ ! -r "$LOG_FILE" ]]; then
-        echo -e "${RED}⚠️   Permission denied reading $LOG_FILE.${RST}" >&2
-        echo    "Try: sudo cli-agent --logs $LOG_FILE" >&2
-        exit 1
-    fi
-
-    echo "--- Analysing log file: $LOG_FILE ---"
-
-    TOTAL_LINES=$(wc -l < "$LOG_FILE")
-    CONTENT=$(tail -n "$MAX_LOG_LINES" "$LOG_FILE")
 
     if [[ ${#CONTENT} -gt $MAX_CONTENT_CHARS ]]; then
         CONTENT="${CONTENT: -$MAX_CONTENT_CHARS}"
@@ -350,7 +370,8 @@ ${CONTENT}"
         echo -e "📋 File has ${TOTAL_LINES} lines total; analysing the most recent ~${SHOWN} lines."
     fi
 
-    PROMPT="Analyse the following log file excerpt from '${LOG_FILE}' and provide clear insights.
+    LOG_SOURCE="${REMOTE_HOST:+${REMOTE_HOST}:}${LOG_FILE}"
+    PROMPT="Analyse the following log file excerpt from '${LOG_SOURCE}' and provide clear insights.
 Structure your response with these sections:
 🔴 ERRORS & CRITICAL ISSUES — list any error or critical log entries
 ⚠️  WARNINGS — notable warnings that may need attention
@@ -390,26 +411,35 @@ ${CONTENT}"
         esac
     done
 
-    if ! command -v journalctl &>/dev/null; then
-        echo -e "${RED}⚠️   journalctl not found. This requires a systemd-based system.${RST}" >&2
-        exit 1
-    fi
-
     JCTL_CMD=(journalctl --no-pager -n "$N_LINES" --output=short-precise)
     [[ "$BOOT_ONLY"   == true ]] && JCTL_CMD+=(-b)
     [[ "$ERRORS_ONLY" == true ]] && JCTL_CMD+=(-p err)   # syslog priority ≤3 (emerg/alert/crit/err)
     [[ -n "$UNIT" ]]             && JCTL_CMD+=(-u "$UNIT")
 
     UNIT_LABEL="${UNIT:-system journal}"
+    REMOTE_LABEL="${REMOTE_HOST:+${REMOTE_HOST}: }"
     if [[ "$ERRORS_ONLY" == true ]]; then
-        echo "--- Querying journalctl: ${UNIT_LABEL} — errors only (priority ≤3, last ${N_LINES} entries) ---"
+        echo "--- Querying journalctl on ${REMOTE_LABEL}${UNIT_LABEL} — errors only (priority ≤3, last ${N_LINES} entries) ---"
     else
-        echo "--- Querying journalctl: ${UNIT_LABEL} (last ${N_LINES} lines) ---"
+        echo "--- Querying journalctl on ${REMOTE_LABEL}${UNIT_LABEL} (last ${N_LINES} lines) ---"
     fi
 
-    if ! JOURNAL_OUTPUT=$("${JCTL_CMD[@]}" 2>&1); then
-        echo -e "${RED}⚠️   journalctl error: ${JOURNAL_OUTPUT}${RST}" >&2
-        exit 1
+    if [[ -n "$REMOTE_HOST" ]]; then
+        # Build the remote command as a single quoted string
+        REMOTE_CMD="${JCTL_CMD[*]}"
+        if ! JOURNAL_OUTPUT=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE_HOST" "$REMOTE_CMD" 2>&1); then
+            echo -e "${RED}⚠️   SSH/journalctl error on ${REMOTE_HOST}: ${JOURNAL_OUTPUT}${RST}" >&2
+            exit 1
+        fi
+    else
+        if ! command -v journalctl &>/dev/null; then
+            echo -e "${RED}⚠️   journalctl not found. This requires a systemd-based system.${RST}" >&2
+            exit 1
+        fi
+        if ! JOURNAL_OUTPUT=$("${JCTL_CMD[@]}" 2>&1); then
+            echo -e "${RED}⚠️   journalctl error: ${JOURNAL_OUTPUT}${RST}" >&2
+            exit 1
+        fi
     fi
 
     if [[ -z "${JOURNAL_OUTPUT// }" ]]; then
@@ -533,7 +563,7 @@ Do not add any commentary outside the code block."
 *)
     echo -e "${RED}⚠️   Unknown argument: $CMD${RST}" >&2
     echo "" >&2
-    echo "Usage: cli-agent [--model ${ALL_MODELS}] <command> [options]" >&2
+    echo "Usage: cli-agent [--model ${ALL_MODELS}] [--remote user@host] <command> [options]" >&2
     echo "" >&2
     echo "Commands:" >&2
     echo "  (no command)                              Interactive conversation session" >&2
@@ -542,6 +572,10 @@ Do not add any commentary outside the code block."
     echo "  --logs [/path/to/logfile]                 Analyse log file (default: /var/log/syslog)" >&2
     echo "  --journalctl [unit] [--lines N] [--boot]  Analyse systemd journal" >&2
     echo "  --readme                                  Generate / update README.md" >&2
+    echo "" >&2
+    echo "Remote options:" >&2
+    echo "  --remote user@host                        Fetch logs/journal from a remote host via SSH" >&2
+    echo "  (works with --logs and --journalctl; SSH key auth recommended)" >&2
     exit 1
     ;;
 

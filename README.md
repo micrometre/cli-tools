@@ -2,6 +2,8 @@
 
 An AI-powered command-line assistant written entirely in **bash**. It uses `llama-cli` (from [llama.cpp](https://github.com/ggerganov/llama.cpp)) to run a local LLM for terminal tasks, log analysis, file summarisation, and project documentation — entirely offline, no API keys required.
 
+Analysis always runs **locally on your machine** — including when targeting remote hosts via `--remote`.
+
 ---
 
 ## Quick Examples
@@ -23,6 +25,12 @@ bash cli.sh --readme                              # regenerate this README
 bash cli.sh --model 8b --journalctl nginx --lines 100
 bash cli.sh --model 8b --logs /var/log/auth.log
 bash cli.sh --model deepseek --journalctl kernel --lines 100 --boot
+
+# --- Remote hosts — no installation needed on the remote ---
+bash cli.sh --remote user@host --journalctl nginx --lines 100
+bash cli.sh --remote user@host --logs /var/log/auth.log
+bash cli.sh --remote user@host --journalctl ssh --errors --boot
+bash cli.sh --model 8b --remote user@host --logs /var/log/syslog
 ```
 
 ---
@@ -37,6 +45,7 @@ bash cli.sh --model deepseek --journalctl kernel --lines 100 --boot
 - **Text/file summariser** (`--summarise`) — condenses any text or file into bullet-point summaries; accepts stdin
 - **README generator** (`--readme`) — reads your project files and rewrites `README.md` with accurate content
 - **Model selector** (`--model`) — switch between 1B, 3B, 8B, or DeepSeek models at runtime, with any command
+- **Remote host support** (`--remote user@host`) — fetch logs or journal from any SSH-accessible host; LLM runs locally, nothing installed remotely
 - **Automatic HF model cache** — models are downloaded from Hugging Face on first use and cached locally by `llama-cli`
 
 ---
@@ -100,6 +109,25 @@ bash cli.sh --chat "hello"
 ---
 
 ## Commands
+
+### `--remote` — analyse a remote host *(global flag, works with `--logs` and `--journalctl`)*
+
+```bash
+bash cli.sh --remote user@host [command ...]
+```
+
+Fetches log data from the remote host over SSH and runs the full AI analysis locally. The remote host only needs `journalctl` / standard log files — no `llama-cli` or any other dependency required there.
+
+> **Prerequisite:** SSH key authentication must be configured for the target host (`ssh-copy-id user@host`). Password prompts are not supported.
+
+```bash
+bash cli.sh --remote user@host --journalctl nginx --lines 100
+bash cli.sh --remote user@host --logs /var/log/auth.log
+bash cli.sh --remote user@host --journalctl ssh --errors --boot
+bash cli.sh --model 8b --remote user@host --logs /var/log/syslog
+```
+
+---
 
 ### `--model` — select a model *(global flag, works with any command)*
 
