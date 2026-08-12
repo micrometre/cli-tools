@@ -278,8 +278,3 @@ cli-tools/
 
 ---
 
-## Makefile
-
-```bash
-make start-server   # start llama-server on port 8080 (for other tools / API access)
-```
