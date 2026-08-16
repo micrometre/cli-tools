@@ -126,6 +126,8 @@ trap 'rm -rf "$CLI_TMPDIR"' EXIT
 # Filters llama.cpp load/init messages and the startup banner from stderr.
 # Written as a function with separate -e flags to avoid quoting/backslash issues.
 _filter_llama_noise() {
+    # grep -vE returns exit 1 when every line is filtered out (no output).
+    # The `|| true` prevents set -e from treating that as a script error.
     grep -vE \
         -e 'llama_model_load|llm_load_|llama_kv_cache|llama_new_context|ggml_' \
         -e 'system info:|sampler chain|perf_context|main: llama|main: chat' \
@@ -134,35 +136,51 @@ _filter_llama_noise() {
         -e '[Ll]oading model|using custom system|available commands' \
         -e '/exit|/regen|/clear|/read |/glob' \
         -e 'Exiting\.\.\.' \
-        -e '\[ Prompt:'
+        -e '\[ Prompt:' \
+        || true
 }
 
 # ─── Helper: one-shot inference ───────────────────────────────────────────────
 # infer <system_prompt> <user_prompt>
-# System prompt → -sysf file (avoids ARG_MAX; may be large with dir listing).
-# User prompt   → piped via stdin (-cnv reads it as the first turn, then exits
-# cleanly on EOF — avoids the peg-native grammar error triggered by --single-turn).
+# Uses -no-cnv -st: plain generation (no peg-native grammar/emoji errors) with
+# single-turn auto-exit. set +e/set -e brackets capture llama-cli's exit code
+# safely (this build returns 1 on clean -st exit; we normalise that to 0).
+# -sysf supplies the system prompt from a file (avoids ARG_MAX on large prompts).
 infer() {
     local sys_prompt="$1"
     local user_prompt="$2"
 
     local sys_file="${CLI_TMPDIR}/sys.txt"
+    local usr_file="${CLI_TMPDIR}/usr.txt"
+    local err_file="${CLI_TMPDIR}/stderr.txt"
     printf '%s' "$sys_prompt" > "$sys_file"
+    printf '%s' "$user_prompt" > "$usr_file"
 
     local t_start
     t_start=$(date +%s%N)
 
-    # -cnv --single-turn -p "..."  →  one turn then exit cleanly.
-    # stdout pipe: strip the "> <prompt>" echo, timing line, and "Exiting..."
-    # that llama-cli writes to stdout in -cnv mode (not to stderr).
+    # -no-cnv  → plain generation: no conversation grammar, no peg-native emoji errors.
+    # -st      → single-turn: exit immediately after generating the response.
+    # -f       → user prompt from file (handles special chars / large payloads safely).
+    # -sysf    → system prompt from file.
+    # Stderr goes to a temp file (no background subshell / pipe-open hang).
+    # set +e / set -e brackets let us capture the exit code safely: this build
+    # returns 1 on a normal clean -st exit, which we normalise to 0 below.
+    local exit_code=0
+    set +e
     llama-cli "${LLAMA_COMMON[@]}" \
         -sysf "$sys_file" \
-        -p    "$user_prompt" \
-        -cnv --single-turn \
-        2> >(_filter_llama_noise >&2) \
-        | grep -vE '^> |^\[ Prompt:|^Exiting\.\.\.$'
+        -f    "$usr_file" \
+        -no-cnv -st \
+        2>"$err_file"
+    exit_code=$?
+    set -e
+    # Treat exit code 1 as success (normal clean exit for this llama-cli build).
+    if [[ $exit_code -eq 1 ]]; then exit_code=0; fi
 
-    local exit_code=$?
+    # Filter and re-emit the captured stderr now that llama-cli has exited.
+    _filter_llama_noise < "$err_file" >&2
+
     local t_end
     t_end=$(date +%s%N)
     local elapsed_ms=$(( (t_end - t_start) / 1000000 ))
@@ -331,7 +349,21 @@ ${CONTENT}"
 # ── --logs ─────────────────────────────────────────────────────────────────────
 --logs)
     SYS_LOGS="You are a Linux system expert. Analyse log files and provide clear, actionable insights."
-    LOG_FILE="${2:-/var/log/syslog}"
+    shift || true  # consume '--logs'
+
+    # Parse --logs sub-options: [logfile] [--lines N]
+    LOG_FILE="/var/log/syslog"
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --lines)
+                if [[ $# -gt 1 ]] && [[ "$2" =~ ^[0-9]+$ ]]; then
+                    MAX_LOG_LINES="$2"; shift
+                fi
+                shift ;;
+            *)
+                LOG_FILE="$1"; shift ;;
+        esac
+    done
 
     if [[ -n "$REMOTE_HOST" ]]; then
         echo "--- Analysing log file on ${REMOTE_HOST}: ${LOG_FILE} ---"
